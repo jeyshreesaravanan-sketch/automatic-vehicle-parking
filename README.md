@@ -1,17 +1,16 @@
-# Design-and-Implementation-of-an-Automatic-Street-Lighting-System-Using-STM32
+# Automatic-Vehicle-Parking-System-using-STM32-Nucleo-L031K6
 
 ## Aim
 
-To design and implement an **Automatic Street Lighting System using STM32 Nucleo-L031K6** that senses the surrounding light intensity and automatically switches the streetlight **ON during dark conditions** and **OFF during bright conditions**.
+To design and implement an **Automatic Vehicle Parking System using STM32 Nucleo-L031K6** that detects the occupancy of parking slots, determines the number of available spaces, and indicates when the parking area is full.
 
 ---
 
 ## Components Required
 
 - STM32 Nucleo-L031K6
-- Potentiometer to simulate an LDR/light sensor
-- LED to represent the streetlight
-- 220 Ω resistor
+- Two pushbuttons to simulate vehicle sensors
+- Onboard LED to indicate parking full status
 - Wokwi Simulator
 - Connecting wires
 - Serial Monitor
@@ -20,20 +19,22 @@ To design and implement an **Automatic Street Lighting System using STM32 Nucleo
 
 ## Theory
 
-An **Automatic Street Lighting System** automatically controls a streetlight based on the surrounding light intensity.
+An **Automatic Vehicle Parking System** is used to detect the availability of parking spaces and provide information about whether parking slots are **available or occupied**.
 
-In a practical system, an **LDR (Light Dependent Resistor)** is used to detect the ambient light level. In the Wokwi simulation, a **potentiometer** is used to simulate the changing output of the light sensor.
+In a practical parking system, **IR sensors or ultrasonic sensors** can be used to detect the presence of vehicles in individual parking slots.
 
-The analog output from the potentiometer is connected to **PA0**, which is configured as an ADC input of the STM32 Nucleo-L031K6.
+In this Wokwi experiment, **pushbuttons are used to simulate the vehicle sensors**.
 
-The STM32 uses a **12-bit Analog-to-Digital Converter (ADC)** to convert the analog input voltage into a digital value between **0 and 4095**.
+Two parking slots are considered:
 
-For this experiment:
+- **Pushbutton 1** represents the sensor for Parking Slot 1.
+- **Pushbutton 2** represents the sensor for Parking Slot 2.
 
-- **Higher ADC value → Dark condition → Streetlight ON**
-- **Lower ADC value → Bright condition → Streetlight OFF**
+When a pushbutton is pressed, the STM32 changes the corresponding parking slot status between **AVAILABLE** and **OCCUPIED**.
 
-Two separate threshold values are used to prevent frequent switching of the streetlight when the light intensity is close to the switching point.
+The STM32 calculates the number of available parking spaces. When both parking slots are occupied, the parking area is considered **FULL**, and the onboard LED is switched **ON**.
+
+The parking-slot information is also displayed on the **Wokwi Serial Monitor** using UART communication.
 
 ---
 
@@ -41,99 +42,58 @@ Two separate threshold values are used to prevent frequent switching of the stre
 
 | Component | STM32 Pin | Function |
 |---|---|---|
-| Potentiometer SIG | PA0 | ADC Input |
-| Potentiometer VCC | 3.3V | Power Supply |
-| Potentiometer GND | GND | Ground |
-| Streetlight LED | PB3 | Digital Output |
+| Slot 1 Pushbutton | PA12 | Digital Input |
+| Slot 2 Pushbutton | PB0 | Digital Input |
+| Parking Full LED | PB3 | Digital Output |
 | USART2 TX | PA2 | Serial Data Transmission |
 | USART2 RX | PA15 | Serial Data Reception |
+| Pushbutton Common | GND | Ground |
 
 ---
-## Code
-```
-#include "main.h"
-
-ADC_HandleTypeDef hadc1;
-
-#define LIGHT_THRESHOLD 2000
-
-uint32_t ldr_value;
-
-int main(void) { HAL_Init();
-
-SystemClock_Config();
-MX_GPIO_Init();
-MX_ADC1_Init();
-
-while (1)
-{
-    HAL_ADC_Start(&hadc1);
-
-    if (HAL_ADC_PollForConversion(&hadc1, 100) == HAL_OK)
-    {
-        ldr_value = HAL_ADC_GetValue(&hadc1);
-    }
-
-    HAL_ADC_Stop(&hadc1);
-
-    if (ldr_value < LIGHT_THRESHOLD)
-    {
-        // Dark condition
-        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_SET);
-    }
-    else
-    {
-        // Daylight condition
-        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_RESET);
-    }
-
-    HAL_Delay(500);
-}
-}
-```
 
 ## Block Diagram
 
 ~~~text
-        Potentiometer
-       (LDR Simulation)
-             |
-             | Analog Signal
-             v
-          PA0 / ADC
-             |
-             v
- +--------------------------+
- | STM32 Nucleo-L031K6      |
- |                          |
- | Read Light Intensity     |
- |           |              |
- |           v              |
- | Compare with Threshold   |
- +-----------+--------------+
-             |
-             v
-         PB3 Output
-             |
-             v
-      Streetlight LED
-             
-             |
-          USART2
-             |
-             v
-       Serial Monitor
+     Slot 1                 Slot 2
+   Pushbutton             Pushbutton
+ (Vehicle Sensor)       (Vehicle Sensor)
+       |                      |
+       v                      v
+     PA12                    PB0
+       |                      |
+       +----------+-----------+
+                  |
+                  v
+       +-------------------------+
+       | STM32 Nucleo-L031K6     |
+       |                         |
+       | Read Slot Status        |
+       |          |              |
+       |          v              |
+       | Calculate Available     |
+       | Parking Spaces          |
+       +-----------+-------------+
+                   |
+          +--------+--------+
+          |                 |
+          v                 v
+       PB3 LED           USART2
+          |                 |
+          v                 v
+     Parking Full      Serial Monitor
+      Indicator        Parking Status
 ~~~
 
 ---
 
-## Threshold Conditions
+## Parking Status Conditions
 
-| ADC Value | Lighting Condition | Streetlight Status |
-|---:|---|---|
-| 0–2200 | Bright | OFF |
-| 2201–2799 | Intermediate | Maintain Previous State |
-| 2800–4095 | Dark | ON |
+| Slot 1 | Slot 2 | Available Slots | Parking Status | LED |
+|---|---|---:|---|---|
+| Available | Available | 2 | Space Available | OFF |
+| Occupied | Available | 1 | Space Available | OFF |
+| Available | Occupied | 1 | Space Available | OFF |
+| Occupied | Occupied | 0 | Parking Full | ON |
 
 ---
 
@@ -142,159 +102,308 @@ while (1)
 1. Start the program.
 2. Initialize the STM32 HAL library.
 3. Configure the system clock.
-4. Configure **PA0** as an analog input.
-5. Configure **PB3** as a digital output.
-6. Initialize the ADC peripheral.
-7. Initialize USART2 for serial communication.
-8. Read the analog value from the light sensor.
-9. Convert the ADC value into a darkness percentage.
-10. Compare the ADC value with the predefined threshold values.
-11. If the ADC value is **2800 or greater**, switch the streetlight **ON**.
-12. If the ADC value is **2200 or lower**, switch the streetlight **OFF**.
-13. If the ADC value is between **2201 and 2799**, maintain the previous streetlight state.
-14. Display the ADC value, darkness percentage, and streetlight status on the Serial Monitor.
-15. Wait for one second.
-16. Repeat the process continuously.
+4. Configure **PA12** as the Slot 1 sensor input.
+5. Configure **PB0** as the Slot 2 sensor input.
+6. Configure **PB3** as the Parking Full LED output.
+7. Enable internal pull-up resistors for the pushbutton inputs.
+8. Initialize USART2 for serial communication.
+9. Set both parking slots initially as **AVAILABLE**.
+10. Read the status of the Slot 1 and Slot 2 pushbuttons.
+11. When Pushbutton 1 is pressed, change the status of Slot 1.
+12. When Pushbutton 2 is pressed, change the status of Slot 2.
+13. Calculate the number of available parking slots.
+14. If both slots are occupied, switch the Parking Full LED **ON**.
+15. If at least one parking slot is available, keep the LED **OFF**.
+16. Display the slot status and number of available spaces on the Serial Monitor.
+17. Repeat the process continuously.
 
 ---
+## Program 
+```
+
+#define TOTAL_SLOTS 4
+
+int main(void) { HAL_Init(); SystemClock_Config();
+
+MX_GPIO_Init();
+MX_TIM3_Init();
+
+HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
+
+while (1)
+{
+    uint8_t slot1 = HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_2);
+    uint8_t slot2 = HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_3);
+    uint8_t slot3 = HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_4);
+    uint8_t slot4 = HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_5);
+
+    int available = 0;
+
+    if (slot1 == GPIO_PIN_SET)
+        available++;
+
+    if (slot2 == GPIO_PIN_SET)
+        available++;
+
+    if (slot3 == GPIO_PIN_SET)
+        available++;
+
+    if (slot4 == GPIO_PIN_SET)
+        available++;
+
+    if (available > 0)
+    {
+        HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0,
+                          GPIO_PIN_SET);   // Green LED
+
+        HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1,
+                          GPIO_PIN_RESET); // Red LED
+    }
+    else
+    {
+        HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0,
+                          GPIO_PIN_RESET);
+
+        HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1,
+                          GPIO_PIN_SET);
+    }
+
+    HAL_Delay(100);
+}
+}
+
+```
 
 ## Circuit Connections
+![Uploading image.png…]()
 
-### Potentiometer – LDR Simulation
 
-| Potentiometer Pin | STM32 Connection |
+### Slot 1 Pushbutton
+
+| Pushbutton Terminal | STM32 Connection |
 |---|---|
-| VCC | 3.3V |
-| GND | GND |
-| SIG / Middle Pin | PA0 |
+| Terminal 1 | PA12 |
+| Terminal 2 | GND |
 
-### Streetlight LED
+### Slot 2 Pushbutton
 
-| LED Terminal | STM32 Connection |
+| Pushbutton Terminal | STM32 Connection |
 |---|---|
-| Anode (+) | PB3 through 220 Ω resistor |
-| Cathode (-) | GND |
+| Terminal 1 | PB0 |
+| Terminal 2 | GND |
+
+### Parking Full Indicator
+
+| Indicator | STM32 Connection |
+|---|---|
+| Onboard LED | PB3 |
+
+The program uses **internal pull-up resistors** for the pushbutton inputs. Therefore, external pull-up resistors are not required.
 
 ---
 
 ## Circuit Diagram
 
 ~~~text
-             Potentiometer
-            (LDR Simulation)
+        Slot 1 Pushbutton
+      (Vehicle Sensor 1)
 
-          +---------------+
-3.3V -----| VCC           |
-GND  -----| GND           |
-          | SIG           |
-          +------+--------+
-                 |
-                 |
-                PA0
-                 |
-                 v
-       +-------------------------+
-       | STM32 Nucleo-L031K6     |
-       |                         |
-       | PA0  -> ADC Input       |
-       |                         |
-       | PB3  -> LED Output      |
-       |                         |
-       | PA2  -> USART2 TX       |
-       | PA15 -> USART2 RX       |
-       +-----------+-------------+
-                   |
-                  PB3
-                   |
-                 220 Ω
-                   |
-                   v
-                  LED
-                   |
-                  GND
+        +-------------+
+PA12 ---|             |
+        |   BUTTON    |
+GND  ---|             |
+        +-------------+
 
-       STM32 USART2
-             |
-             v
-      Wokwi Serial Monitor
+
+        Slot 2 Pushbutton
+      (Vehicle Sensor 2)
+
+        +-------------+
+PB0  ---|             |
+        |   BUTTON    |
+GND  ---|             |
+        +-------------+
+
+
+       +---------------------------+
+       | STM32 Nucleo-L031K6       |
+       |                           |
+       | PA12 <- Slot 1 Sensor     |
+       | PB0  <- Slot 2 Sensor     |
+       |                           |
+       | PB3  -> Parking Full LED  |
+       |                           |
+       | PA2  -> USART2 TX         |
+       | PA15 -> USART2 RX         |
+       +-------------+-------------+
+                     |
+                     |
+                   USART2
+                     |
+                     v
+              Serial Monitor
 ~~~
+
+---
+
+## Pushbutton Logic
+
+The pushbuttons are configured using the STM32 **internal pull-up resistors**.
+
+Therefore:
+
+- **Button Released → Logic HIGH (1)**
+- **Button Pressed → Logic LOW (0)**
+
+Initially:
+
+~~~text
+Slot 1 = AVAILABLE
+Slot 2 = AVAILABLE
+~~~
+
+When the Slot 1 pushbutton is pressed:
+
+~~~text
+Slot 1 = OCCUPIED
+Slot 2 = AVAILABLE
+
+Available Slots = 1
+~~~
+
+When the Slot 2 pushbutton is also pressed:
+
+~~~text
+Slot 1 = OCCUPIED
+Slot 2 = OCCUPIED
+
+Available Slots = 0
+Parking Status = FULL
+LED = ON
+~~~
+
+Pressing the corresponding pushbutton again changes the slot status back to **AVAILABLE**, simulating a vehicle leaving the parking slot.
+
+---
+
+## Why Pushbuttons Are Used
+
+In an actual Automatic Vehicle Parking System, vehicle detection is normally performed using sensors such as:
+
+- IR sensors
+- Ultrasonic sensors
+- Proximity sensors
+
+For this Wokwi experiment, pushbuttons are used to **simulate vehicle detection**.
+
+A button press represents a change in the parking-slot condition.
+
+~~~text
+Wokwi Simulation            Actual System
+
+Pushbutton             ->   IR/Ultrasonic Sensor
+
+Button Press           ->   Vehicle Detected
+
+Button Press Again     ->   Vehicle Leaves
+
+PB3 LED                ->   Parking Full Indicator
+~~~
+
+This makes it easy to understand and test the parking-control logic without requiring an actual vehicle sensor.
 
 ---
 
 ## Procedure
 
-1. Open **Wokwi Simulator**.
+1. Open the **Wokwi Simulator**.
 2. Select the **STM32 Nucleo-L031K6** board.
-3. Add a **potentiometer** to simulate the LDR/light sensor.
-4. Connect the potentiometer **VCC** pin to **3.3V**.
-5. Connect the potentiometer **GND** pin to **GND**.
-6. Connect the potentiometer **SIG** pin to **PA0**.
-7. Connect the streetlight LED to **PB3** through a **220 Ω resistor**.
-8. Enter the STM32 HAL program for the Automatic Street Lighting System.
-9. Compile the program.
-10. Start the simulation.
-11. Open the **Serial Monitor**.
-12. Rotate the potentiometer to simulate different light conditions.
-13. Observe the LED and the corresponding values on the Serial Monitor.
-14. Verify that the LED switches ON during dark conditions and OFF during bright conditions.
+3. Add two pushbuttons.
+4. Connect one terminal of Pushbutton 1 to **PA12**.
+5. Connect the other terminal of Pushbutton 1 to **GND**.
+6. Connect one terminal of Pushbutton 2 to **PB0**.
+7. Connect the other terminal of Pushbutton 2 to **GND**.
+8. Use the onboard LED connected to **PB3** as the Parking Full indicator.
+9. Enter the STM32 HAL program for the Automatic Vehicle Parking System.
+10. Compile the program.
+11. Start the Wokwi simulation.
+12. Open the **Serial Monitor**.
+13. Press Pushbutton 1 to simulate a vehicle occupying Slot 1.
+14. Press Pushbutton 2 to simulate a vehicle occupying Slot 2.
+15. Observe the parking-slot status on the Serial Monitor.
+16. Verify that the onboard LED turns **ON when both parking slots are occupied**.
+17. Press a slot button again to simulate the vehicle leaving the parking space.
 
 ---
 
 ## Expected Output
-<img width="589" height="497" alt="image" src="https://github.com/user-attachments/assets/a44d20cf-2d49-464d-9ff1-9d8be34b09aa" />
-<img width="1183" height="555" alt="image" src="https://github.com/user-attachments/assets/f702d6e7-2396-40e1-94d1-9b0957c0c40c" />
 
-
-### Bright Condition
+### Initially – Both Slots Available
 
 ~~~text
-ADC Value: 1500
-Darkness: 36%
-Streetlight: OFF
+Slot 1: AVAILABLE
+Slot 2: AVAILABLE
+Available Slots: 2
+Parking Status: SPACE AVAILABLE
+Entry Gate: OPEN
 ~~~
 
-### Dark Condition
+### Vehicle in Slot 1
 
 ~~~text
-ADC Value: 3300
-Darkness: 80%
-Streetlight: ON
+Slot 1: OCCUPIED
+Slot 2: AVAILABLE
+Available Slots: 1
+Parking Status: SPACE AVAILABLE
+Entry Gate: OPEN
 ~~~
+
+### Both Slots Occupied
+
+~~~text
+Slot 1: OCCUPIED
+Slot 2: OCCUPIED
+Available Slots: 0
+Parking Status: FULL
+Entry Gate: CLOSED
+~~~
+
+The onboard LED connected to **PB3** turns **ON** when the parking area is full.
 
 ---
 
 ## Working
 
-The potentiometer is used to simulate the operation of an **LDR light sensor**. It produces an analog voltage according to its position.
+The two pushbuttons simulate vehicle-detection sensors for two parking slots. The STM32 continuously monitors the pushbuttons through the GPIO input pins **PA12** and **PB0**.
 
-The analog signal is applied to **PA0**, which is configured as the ADC input of the STM32.
+When a pushbutton is pressed, the program changes the status of the corresponding parking slot between **AVAILABLE** and **OCCUPIED**.
 
-The STM32 continuously reads the ADC value and compares it with predefined threshold values.
+The STM32 then calculates the available parking spaces using:
 
-When the ADC value is **2800 or greater**, the system considers the surroundings to be dark and switches the streetlight **ON**.
+`Available Slots = Total Slots - Occupied Slots`
 
-When the ADC value is **2200 or lower**, the system considers the surroundings to be bright and switches the streetlight **OFF**.
+For this experiment, the total number of parking slots is **2**.
 
-When the ADC value is between **2201 and 2799**, the previous streetlight state is maintained. This prevents rapid ON/OFF switching near the threshold.
+If both parking slots are occupied, the number of available slots becomes zero. The STM32 switches the **PB3 onboard LED ON** to indicate **Parking Full**.
 
-The ADC value, darkness percentage, and streetlight status are also transmitted through **USART2** and displayed on the **Wokwi Serial Monitor**.
+If one or more parking slots are available, the LED remains **OFF**.
+
+The status of each parking slot, number of available spaces, parking condition, and entry-gate status are transmitted through **USART2** and displayed on the **Wokwi Serial Monitor**.
 
 ---
 
 ## Applications
 
-- Automatic street lighting
-- Highway lighting systems
-- Campus lighting
-- Garden lighting
-- Parking-area lighting
-- Smart city lighting systems
-- Energy-efficient outdoor lighting
+- Shopping mall parking systems
+- Hospital parking areas
+- College and university campuses
+- Office parking facilities
+- Airport parking systems
+- Smart city parking systems
+- Residential parking management
 
 ---
 
 ## Result
 
-Thus, the Automatic Street Lighting System using STM32 Nucleo-L031K6 was designed and implemented successfully. The streetlight automatically switches ON during dark conditions and OFF during bright conditions based on the simulated light-sensor input.
-
-Thus, the **Automatic Street Lighting System using STM32 Nucleo-L031K6** was designed and implemented successfully. The streetlight automatically switches **ON during dark conditions** and **OFF during bright conditions** based on the simulated light-sensor input.
+Thus, the **Automatic Vehicle Parking System using STM32 Nucleo-L031K6** was designed and implemented successfully. The system detected the simulated occupancy of parking slots, calculated the number of available spaces, indicated the **Parking Full** condition using the onboard LED, and displayed the parking status on the **Wokwi Serial Monitor**.
