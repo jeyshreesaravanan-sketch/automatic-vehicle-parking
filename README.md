@@ -175,7 +175,8 @@ while (1)
 ```
 
 ## Circuit Connections
-![Uploading image.png…]()
+<img width="971" height="399" alt="WhatsApp Image 2026-12-30 at 11 58 34 AM" src="https://github.com/user-attachments/assets/902016a2-5420-4d87-a960-c2bc1cafe38e" />
+
 
 
 ### Slot 1 Pushbutton
